@@ -12,6 +12,7 @@ import {
 } from '../companies/companies.constants';
 import { createLoadExistingGrant } from '../companies/load-existing-grant';
 import { createFindAccount } from './find-account';
+import { logoutSource, postLogoutSuccessSource, renderError } from './oidc-pages';
 
 export interface OidcProviderConfig {
   issuer: string;
@@ -94,7 +95,10 @@ export async function createOidcProvider(config: OidcProviderConfig) {
         // env читается при старте — для переключения нужен рестарт процесса
         enabled: process.env.OIDC_DCR_ENABLED === 'true',
       },
+      rpInitiatedLogout: { enabled: true, logoutSource, postLogoutSuccessSource },
     },
+
+    renderError,
 
     pkce: {
       required: () => true,
