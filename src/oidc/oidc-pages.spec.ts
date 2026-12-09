@@ -51,8 +51,13 @@ describe('OIDC web pages', () => {
     expect(c.body).not.toContain('<img src=x');
   });
 
-  it('uses the brand palette and no web fonts on any login page', async () => {
-    const pages: string[] = [];
+  const GREEN = /22C55E|16A34A|0891B2|10B981|4ADE80|238636|22D3EE|rgba\(\s*(34,\s*197,\s*94|16,\s*185,\s*129)/i;
+  const WEB_FONT = /@import\s+url\(\s*['"]?https?:\/\/fonts\.googleapis|href="https?:\/\/fonts\.googleapis/;
+  const publicPage = (file: string) =>
+    fs.readFileSync(path.resolve(__dirname, '../../public', file), 'utf8');
+
+  it('draws every login page in the brand palette with system fonts only', async () => {
+    const pages: string[] = [publicPage('consent.html')];
     for (const render of [
       (c: any) => logoutSource(c, FORM),
       (c: any) => postLogoutSuccessSource(c),
@@ -62,12 +67,20 @@ describe('OIDC web pages', () => {
       await render(c);
       pages.push(c.body);
     }
-    pages.push(fs.readFileSync(path.resolve(__dirname, '../../public/consent.html'), 'utf8'));
 
     for (const html of pages) {
       expect(html).toContain('#167EF2');
-      expect(html).not.toMatch(/22C55E|16A34A|0891B2|rgba\(\s*34,\s*197,\s*94/i);
-      expect(html).not.toMatch(/@import\s+url\(\s*['"]?https?:\/\/fonts\.googleapis|href="https?:\/\/fonts\.googleapis/);
+      expect(html).not.toMatch(GREEN);
+      // Страница входа — критический путь: в СНГ Google Fonts часто не отвечает.
+      expect(html).not.toMatch(WEB_FONT);
+    }
+  });
+
+  it('keeps the pages next to login in the same palette', () => {
+    for (const file of ['invite.html', 'oauth-guide.html', 'room.html']) {
+      const html = publicPage(file);
+      expect(html).toContain('#167EF2');
+      expect(html).not.toMatch(GREEN);
     }
   });
 });

@@ -52,7 +52,7 @@
     .container { width: 100%; max-width: 440px; padding: 32px 24px; text-align: center; }
     .app-name {
       font-size: 28px; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 6px;
-      background: linear-gradient(135deg, #60A5FA, #22d3ee);
+      background: linear-gradient(135deg, #60A5FA, #167EF2);
       -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
     }
     .app-subtitle { font-size: 13px; color: var(--text-2); margin-bottom: 32px; }
@@ -122,7 +122,7 @@
       font-weight: 500; transition: all 0.15s; white-space: nowrap;
     }
     .copy-link-btn:hover { background: rgba(255,255,255,0.1); color: var(--text); border-color: var(--border); }
-    .copy-link-btn.copied { background: rgba(16,185,129,0.15); color: #10B981; border-color: rgba(16,185,129,0.3); }
+    .copy-link-btn.copied { background: rgba(22,126,242,0.15); color: #167EF2; border-color: rgba(22,126,242,0.3); }
 
     /* Recording indicator in header */
     .rec-indicator {
@@ -257,8 +257,8 @@
     .ctrl-btn.srv-rec-waiting svg { stroke: var(--rec); opacity: 0.6; }
     .ctrl-btn.ai-active { background: rgba(22,126,242,0.12); border-color: rgba(22,126,242,0.25); }
     .ctrl-btn.ai-active svg { stroke: var(--accent); }
-    .ctrl-btn.translator-on { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.25); }
-    .ctrl-btn.translator-on svg { stroke: #10B981; }
+    .ctrl-btn.translator-on { background: rgba(22,126,242,0.12); border-color: rgba(22,126,242,0.25); }
+    .ctrl-btn.translator-on svg { stroke: #167EF2; }
     .ctrl-btn.bg-active { background: rgba(22,126,242,0.12); border-color: rgba(22,126,242,0.25); }
     .ctrl-btn.bg-active svg { stroke: var(--primary); }
     .ctrl-btn.screen-on svg { stroke: var(--primary); }
@@ -489,7 +489,7 @@
     }
     .consent-participant .status { font-size: 11px; font-weight: 600; }
     .consent-participant .status.waiting { color: var(--text-2); }
-    .consent-participant .status.accepted { color: #10B981; }
+    .consent-participant .status.accepted { color: #167EF2; }
     .consent-participant .status.declined { color: var(--rec); }
     .consent-cancel-btn {
       padding: 6px 16px; border-radius: 8px; border: none;
@@ -501,23 +501,23 @@
     /* Transcription indicator */
     .transcript-indicator {
       display: none; align-items: center; gap: 6px;
-      background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3);
+      background: rgba(22,126,242,0.15); border: 1px solid rgba(22,126,242,0.3);
       padding: 4px 10px; border-radius: 8px; margin-left: 8px;
     }
     .transcript-indicator.active { display: flex; }
     .transcript-dot {
-      width: 8px; height: 8px; border-radius: 50%; background: #10B981;
+      width: 8px; height: 8px; border-radius: 50%; background: #167EF2;
       animation: recPulse 1.2s ease-in-out infinite;
     }
-    .transcript-label { font-size: 11px; font-weight: 600; color: #10B981; }
+    .transcript-label { font-size: 11px; font-weight: 600; color: #167EF2; }
 
     /* Transcription banner */
     .transcript-banner {
       display: none; align-items: center; justify-content: center; gap: 8px;
       padding: 8px 16px;
-      background: rgba(16,185,129,0.12);
-      border-bottom: 1px solid rgba(16,185,129,0.25);
-      font-size: 13px; font-weight: 500; color: #10B981;
+      background: rgba(22,126,242,0.12);
+      border-bottom: 1px solid rgba(22,126,242,0.25);
+      font-size: 13px; font-weight: 500; color: #167EF2;
     }
     .transcript-banner.active { display: flex; }
     .transcript-banner .transcript-dot { width: 6px; height: 6px; }
@@ -2913,7 +2913,7 @@
       if (existing) existing.remove();
 
       const colors = {
-        success: { bg: 'rgba(16,185,129,0.15)', border: 'rgba(16,185,129,0.3)', text: '#10B981' },
+        success: { bg: 'rgba(22,126,242,0.15)', border: 'rgba(22,126,242,0.3)', text: '#167EF2' },
         error: { bg: 'rgba(239,68,68,0.15)', border: 'rgba(239,68,68,0.3)', text: '#EF4444' },
         info: { bg: 'rgba(22,126,242,0.15)', border: 'rgba(22,126,242,0.3)', text: '#167EF2' },
       };
