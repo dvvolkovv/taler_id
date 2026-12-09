@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0F0F1A">
+<meta name="theme-color" content="#0A0E1A">
 <meta name="robots" content="noindex, nofollow">
 <title>Taler ID</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2322C55E'/><text x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='%23000' font-size='18' font-weight='700' font-family='sans-serif'>T</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23167EF2'/><text x='50%25' y='50%25' dominant-baseline='central' text-anchor='middle' fill='%23FFF' font-size='18' font-weight='700' font-family='sans-serif'>T</text></svg>">
 <style>
 /* Шрифты только системные. Страница входа — критический путь, а @import с
    fonts.googleapis.com блокирует отрисовку до ответа; у части пользователей
@@ -14,14 +14,14 @@
    Характер держится на вёрстке: микро-капс, гравировка, моноширинные
    идентификаторы прав. */
 :root {
-  --primary: #22C55E;
-  --primary-dark: #16A34A;
-  --secondary: #0891B2;
-  --bg: #0F0F1A;
-  --card: #191926;
-  --inset: #12121C;
-  --text: #E2E8F0;
-  --muted: #94A3B8;
+  /* Палитра бренд-кита (/brand) и портала разработчика: синий и чёрный. */
+  --primary: #167EF2;
+  --primary-dark: #1570D6;
+  --bg: #0A0E1A;
+  --card: #161B2C;
+  --inset: #11162A;
+  --text: #F5F7FA;
+  --muted: #8A92A6;
   --faint: #64748B;
   --danger: #F87171;
   --hair: rgba(148, 163, 184, 0.14);
@@ -56,8 +56,8 @@ body::before {
   position: fixed;
   inset: -20%;
   background:
-    radial-gradient(38% 30% at 22% 12%, rgba(34, 197, 94, 0.10), transparent 70%),
-    radial-gradient(34% 28% at 82% 88%, rgba(8, 145, 178, 0.10), transparent 70%);
+    radial-gradient(38% 30% at 22% 12%, rgba(22, 126, 242, 0.12), transparent 70%),
+    radial-gradient(34% 28% at 82% 88%, rgba(21, 112, 214, 0.08), transparent 70%);
   pointer-events: none;
 }
 body::after {
@@ -76,13 +76,13 @@ body::after {
   z-index: 1;
   width: 100%;
   max-width: 420px;
-  background: linear-gradient(180deg, #1C1C2B, var(--card));
+  background: linear-gradient(180deg, #1A2034, var(--card));
   border: 1px solid var(--hair);
   border-radius: 22px;
   box-shadow:
     0 1px 0 rgba(255,255,255,.05) inset,
     0 24px 60px -20px rgba(0,0,0,.75),
-    0 0 0 1px rgba(34,197,94,.05);
+    0 0 0 1px rgba(22,126,242,.06);
   overflow: hidden;
   animation: card-in .5s var(--ease) both;
 }
@@ -139,7 +139,7 @@ body::after {
   cursor: pointer;
   transition: color .15s, background .15s;
 }
-.lang button[aria-pressed='true'] { color: #06110B; background: var(--primary); }
+.lang button[aria-pressed='true'] { color: #FFFFFF; background: var(--primary); }
 .lang button:hover:not([aria-pressed='true']) { color: var(--text); }
 
 .body { padding: 24px 22px 22px; position: relative; }
@@ -177,8 +177,8 @@ h1 {
   width: 44px; height: 44px; flex: none;
   border-radius: 12px;
   display: grid; place-items: center;
-  background: linear-gradient(140deg, rgba(34,197,94,.28), rgba(8,145,178,.18));
-  border: 1px solid rgba(34,197,94,.22);
+  background: linear-gradient(140deg, rgba(22,126,242,.30), rgba(21,112,214,.14));
+  border: 1px solid rgba(22,126,242,.28);
   color: var(--primary);
   font-size: 19px; font-weight: 700;
   overflow: hidden;
@@ -226,7 +226,7 @@ h1 {
   width: 30px; height: 30px; flex: none;
   display: grid; place-items: center;
   border-radius: 9px;
-  background: rgba(34,197,94,.10);
+  background: rgba(22,126,242,.12);
   color: var(--primary);
 }
 .scope-icon svg { width: 16px; height: 16px; }
@@ -268,7 +268,7 @@ h1 {
 .field input:focus {
   border-color: var(--primary);
   background: #131320;
-  box-shadow: 0 0 0 3px rgba(34,197,94,.14);
+  box-shadow: 0 0 0 3px rgba(22,126,242,.18);
 }
 .field input::placeholder { color: var(--faint); }
 .field input[type='password'] { padding-right: 46px; letter-spacing: .08em; }
@@ -310,10 +310,10 @@ h1 {
 
 .btn-primary {
   background: linear-gradient(140deg, var(--primary), var(--primary-dark));
-  color: #04140A;
-  box-shadow: 0 1px 0 rgba(255,255,255,.22) inset, 0 6px 18px -6px rgba(34,197,94,.55);
+  color: #FFFFFF;
+  box-shadow: 0 1px 0 rgba(255,255,255,.22) inset, 0 6px 18px -6px rgba(22,126,242,.55);
 }
-.btn-primary:hover:not([disabled]) { filter: brightness(1.06); box-shadow: 0 1px 0 rgba(255,255,255,.22) inset, 0 10px 26px -8px rgba(34,197,94,.7); }
+.btn-primary:hover:not([disabled]) { filter: brightness(1.06); box-shadow: 0 1px 0 rgba(255,255,255,.22) inset, 0 10px 26px -8px rgba(22,126,242,.7); }
 
 /* Точки вместо подписи, пока идёт запрос: ширина кнопки не скачет. */
 .btn[aria-busy='true'] { color: transparent; position: relative; }
@@ -322,8 +322,8 @@ h1 {
   position: absolute; inset: 0;
   margin: auto;
   width: 16px; height: 16px;
-  border: 2px solid rgba(4,20,10,.35);
-  border-top-color: #04140A;
+  border: 2px solid rgba(255,255,255,.35);
+  border-top-color: #FFFFFF;
   border-radius: 50%;
   animation: spin .7s linear infinite;
 }
@@ -405,7 +405,7 @@ h1 {
   transition: border-color .18s;
 }
 .choice:hover { border-color: var(--hair-strong); }
-.choice:has(input:checked) { border-color: rgba(34,197,94,.32); }
+.choice:has(input:checked) { border-color: rgba(22,126,242,.45); }
 .choice input { flex: none; width: 16px; height: 16px; accent-color: var(--primary); cursor: inherit; }
 .choice > div { min-width: 0; }
 .choice-name { font-size: 13.5px; font-weight: 550; line-height: 1.35; overflow-wrap: anywhere; }
@@ -435,12 +435,12 @@ h1 {
     <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
       <defs>
         <linearGradient id="m" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#22C55E"/>
-          <stop offset="1" stop-color="#0891B2"/>
+          <stop offset="0" stop-color="#167EF2"/>
+          <stop offset="1" stop-color="#1570D6"/>
         </linearGradient>
       </defs>
       <rect width="32" height="32" rx="9" fill="url(#m)"/>
-      <path d="M9 11h14M16 11v11" stroke="#06130C" stroke-width="3" stroke-linecap="round"/>
+      <path d="M9 11h14M16 11v11" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
     </svg>
     <span class="wordmark">Taler ID</span>
     <div class="lang" id="lang" role="group" aria-label="Язык / Language">
