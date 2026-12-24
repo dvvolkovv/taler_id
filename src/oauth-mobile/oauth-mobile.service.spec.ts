@@ -406,6 +406,7 @@ describe('OAuthMobileService.approve', () => {
     const codeInstance = { save: codeSaveSpy };
 
     providerMock = {
+      issuer: 'https://id.example.com/oauth',
       Client: {
         find: jest.fn().mockResolvedValue({
           clientId: 'mybook',
@@ -475,8 +476,34 @@ describe('OAuthMobileService.approve', () => {
     expect(providerMock._codeSpy).toHaveBeenCalled();
 
     expect(result.redirect_uri).toBe(
-      'https://example.com/cb?code=code-value-XYZ&state=state-123',
+      'https://example.com/cb?code=code-value-XYZ&state=state-123' +
+        '&iss=https%3A%2F%2Fid.example.com%2Foauth',
     );
+  });
+
+  // RFC 9207: discovery объявляет authorization_response_iss_parameter_supported,
+  // и клиенты на oauth4webapi (Auth.js) без iss отвергают ответ целиком.
+  it('adds iss equal to the provider issuer', async () => {
+    const result = await svc.approve('user-1', baseParams);
+    const url = new URL(result.redirect_uri);
+    expect(url.searchParams.get('iss')).toBe('https://id.example.com/oauth');
+  });
+
+  it('keeps query parameters already present in redirect_uri', async () => {
+    providerMock.Client.find.mockResolvedValue({
+      clientId: 'mybook',
+      clientName: 'MyBook',
+      redirectUris: ['https://example.com/cb?tenant=a'],
+      scope: 'profile email openid',
+      tokenEndpointAuthMethod: 'none',
+    });
+    const result = await svc.approve('user-1', {
+      ...baseParams,
+      redirect_uri: 'https://example.com/cb?tenant=a',
+    });
+    const url = new URL(result.redirect_uri);
+    expect(url.searchParams.get('tenant')).toBe('a');
+    expect(url.searchParams.get('iss')).toBe('https://id.example.com/oauth');
   });
 
   it('persists grant in OAuthGrant table for remembered logic', async () => {
@@ -501,7 +528,9 @@ describe('OAuthMobileService.approve', () => {
   it('omits state from redirect_uri when not provided', async () => {
     const { state, ...paramsNoState } = baseParams;
     const result = await svc.approve('user-1', paramsNoState as any);
-    expect(result.redirect_uri).toBe('https://example.com/cb?code=code-value-XYZ');
+    expect(result.redirect_uri).toBe(
+      'https://example.com/cb?code=code-value-XYZ&iss=https%3A%2F%2Fid.example.com%2Foauth',
+    );
   });
 
   it('approves for a confidential client too', async () => {
