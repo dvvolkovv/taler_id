@@ -636,6 +636,29 @@
     @media (orientation: landscape) and (max-height: 430px) and (pointer: coarse) {
       .controls { grid-template-columns: repeat(3, auto); }
     }
+  
+    /* ── Переподключение ── */
+    #reconnect-banner {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 600; display: flex; align-items: center; gap: 12px;
+      max-width: calc(100vw - 32px); box-sizing: border-box;
+      padding: 10px 10px 10px 16px; border-radius: 12px;
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+    }
+    #reconnect-banner .rb-spinner {
+      flex: none; width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid var(--border); border-top-color: var(--primary);
+      animation: rbSpin 0.9s linear infinite;
+    }
+    #reconnect-banner .rb-text { flex: 1; min-width: 0; }
+    #reconnect-banner .rb-leave {
+      flex: none; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+      background: transparent; color: var(--text); border: 1px solid var(--border);
+      font: inherit;
+    }
+    #reconnect-banner .rb-leave:hover { border-color: var(--error); color: var(--error); }
+    @keyframes rbSpin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
@@ -1075,6 +1098,17 @@
       }
     }
 
+    // Гостевой токен комнаты. Им пользуются и кнопка «Войти», и автоперезаход
+    // (с теми же именем и паролем, что человек ввёл при входе).
+    function requestJoinToken(name, password, signal) {
+      return fetch(`${API_BASE}/voice/rooms/public/${roomCode}/join`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(password ? { name, password } : { name }),
+        signal,
+      });
+    }
+
     async function joinRoom() {
       const name = document.getElementById('guest-name').value.trim();
       if (!name) {
@@ -1094,11 +1128,7 @@
       document.getElementById('join-error').textContent = '';
 
       try {
-        const res = await fetch(`${API_BASE}/voice/rooms/public/${roomCode}/join`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(needsPassword ? { name, password } : { name }),
-        });
+        const res = await requestJoinToken(name, needsPassword ? password : undefined);
         // 403 — это неверный пароль, и только он. Показывать здесь «проверьте
         // соединение» нельзя: человек будет жать кнопку бесконечно, потому что
         // сообщение говорит о связи, а исправить надо пароль.
@@ -1115,6 +1145,7 @@
         }
         if (!res.ok) throw new Error('join failed');
         const data = await res.json();
+        joinCreds = { name, password: needsPassword ? password : undefined };
         await connectToRoom(data.token);
       } catch (e) {
         btn.disabled = false;
@@ -1123,8 +1154,11 @@
       }
     }
 
-    async function connectToRoom(token) {
+    async function connectToRoom(token, opts = {}) {
       lkToken = token;
+      // Автоперезаход (opts.restore) возвращает то, что человек включил сам
+      // до обрыва; обычный вход — всегда без звука и с подсказкой про камеру.
+      const restore = opts.restore || null;
       const { Room, RoomEvent, Track, VideoPresets } = LivekitClient;
       // Cap publish bitrates — without maxBitrate WebRTC pushes ~2+ Mbps for
       // 720p camera and captures screen share at native display resolution
@@ -1146,6 +1180,13 @@
           screenShareEncoding: { maxBitrate: 1_500_000, maxFramerate: 10 },
         },
       });
+      // События этой сессии относятся только к ней. После автоперезахода
+      // `room` указывает уже на новую комнату, а прежняя может прислать
+      // запоздалый Disconnected — он не должен ни чистить новую сессию, ни
+      // запускать ещё один перезаход. Неудачный вход (connectedOnce = false)
+      // доводит до конца тот, кто его начал: кнопка «Войти» или перезаход.
+      const thisRoom = room;
+      let connectedOnce = false;
 
       const updateCount = () => {
         if (!room) return;
@@ -1398,7 +1439,13 @@
             if (tile) tile.classList.add('speaking');
           });
         })
-        .on(RoomEvent.Disconnected, () => {
+        .on(RoomEvent.ConnectionStateChanged, (state) => {
+          if (thisRoom !== room) return;
+          onConnectionStateChanged(state);
+        })
+        .on(RoomEvent.Disconnected, (reason) => {
+          if (thisRoom !== room || !connectedOnce) return;
+          console.warn('[ROOM] disconnected, reason=' + reason);
           if (isRecording) stopRecording(true);
           resetRecordingState();
           removeSrvRecConsentDialog();
@@ -1408,7 +1455,8 @@
           removeConsentStatusUI();
           recordingParticipants.clear();
           updateRecordingBanner();
-          showDisconnected();
+          if (shouldAutoRejoin(reason)) startAutoRejoin();
+          else showDisconnected();
         })
         .on(RoomEvent.AudioPlaybackStatusChanged, () => {
           const banner = document.getElementById('audio-enable-banner');
@@ -1455,6 +1503,7 @@
         }
 
         await room.connect(getLivekitUrl(), token);
+        connectedOnce = true;
         // Сброс чат-состояния предыдущей сессии этой же вкладки:
         // showDisconnected() пускает выйти и зайти снова без перезагрузки
         // страницы, а бэкенд сам чистит ленту при входе в новую встречу —
@@ -1494,14 +1543,17 @@
         // micEnabled must follow what actually happened here: it is a
         // page-lifetime global and the page never reloads between sessions,
         // so a stale value used to describe the previous join.
+        // После автоперезахода микрофон — как был до обрыва: человек говорил —
+        // и продолжает говорить.
         camEnabled = false;
         micEnabled = false;
         try {
           const micTrack = await LivekitClient.createLocalAudioTrack(micOpts);
-          await micTrack.mute();
+          if (!(restore && restore.mic)) await micTrack.mute();
           await room.localParticipant.publishTrack(micTrack, {
             source: LivekitClient.Track.Source.Microphone,
           });
+          micEnabled = !!(restore && restore.mic);
         } catch (e) {
           console.warn('[MIC] muted-join setup failed:', e);
         }
@@ -1512,9 +1564,21 @@
         renderParticipant(room.localParticipant);
         room.remoteParticipants.forEach(p => renderParticipant(p));
         loadTranslatorLanguages();
-        // Show camera prompt
-        showCameraPrompt();
+        if (restore) {
+          if (restore.cam) camEnabled = await enableCameraWithRetry();
+          updateControlButtons();
+        } else {
+          showCameraPrompt();
+        }
+        return thisRoom;
       } catch (e) {
+        // Неудачную попытку перезахода решает сам перезаход — повторить или
+        // сдаться. Экран входа ему не нужен: человек всё ещё «во встрече».
+        if (restore) {
+          if (room === thisRoom) room = null;
+          try { thisRoom.disconnect(); } catch (_) {}
+          throw e;
+        }
         document.getElementById('join-error').textContent = 'Не удалось подключиться к комнате.';
         document.getElementById('btn-join').disabled = false;
         document.getElementById('btn-join').textContent = 'Войти в комнату';
@@ -1522,6 +1586,213 @@
     }
 
     function getLivekitUrl() { return `wss://${location.hostname}/livekit/`; }
+
+    // ── Автоперезаход ────────────────────────────────────────────────
+    // Когда у человека пропадает сеть (VPN переподключился, сменилась точка
+    // доступа), SDK сам пытается восстановить ту же сессию — около минуты,
+    // а если запросы не падают, а висят, то и несколько минут. Потом он
+    // сдаётся, и раньше страница просто показывала экран входа: человек
+    // выпадал из встречи, хотя связь возвращалась через минуту-другую.
+    // 01.12.2026 так выпали двое из трёх участников еженедельной встречи.
+    //
+    // Теперь страница сама берёт новый гостевой токен и входит снова — с
+    // теми же именем и паролем, — пока связь не вернётся или не выйдет время.
+    // Личность в LiveKit при этом новая (guest-<hex>): прежнюю сессию сервер
+    // уже закрыл, а повторно выдавать гостю ту же личность нельзя — её смог
+    // бы занять любой, кто знает ссылку.
+    //
+    // Не перезаходим, когда из комнаты ушли намеренно: человек нажал «Выйти»,
+    // его удалил ведущий, комнату закрыли, та же личность вошла в другом месте.
+    const REJOIN_GIVE_UP_MS = 15 * 60 * 1000;
+    const REJOIN_DELAYS_MS = [0, 2000, 4000, 8000, 15000];
+    const REJOIN_REQUEST_TIMEOUT_MS = 10000;
+    let joinCreds = null;            // { name, password } последнего входа
+    let rejoinState = null;          // идёт перезаход — см. startAutoRejoin()
+    let reconnectBannerTimer = null;
+
+    function shouldAutoRejoin(reason) {
+      const R = LivekitClient.DisconnectReason || {};
+      const deliberate = [
+        R.CLIENT_INITIATED, R.DUPLICATE_IDENTITY, R.PARTICIPANT_REMOVED,
+        R.ROOM_DELETED, R.ROOM_CLOSED, R.USER_REJECTED,
+      ].filter(v => v !== undefined);
+      return !!joinCreds && !deliberate.includes(reason);
+    }
+
+    function startAutoRejoin() {
+      if (rejoinState) return;
+      rejoinState = {
+        startedAt: Date.now(),
+        attempt: 0,
+        timer: null,
+        inFlight: false,
+        cancelled: false,
+        // Камеру возвращаем, только если на ней не было эффекта фона: эффект
+        // накладывается уже после включения, и на эти мгновения собеседники
+        // увидели бы то, что человек прятал за размытием.
+        restore: { mic: micEnabled, cam: camEnabled && bgEffect === 'none' },
+        camHidden: camEnabled && bgEffect !== 'none',
+      };
+      // Прежняя комната закрыта, её треки остановлены, плитки — это личности
+      // прошлой сессии. Новый вход нарисует всё заново.
+      room = null;
+      screenEnabled = false;
+      bgProcessor = null;
+      bgEffect = 'none';
+      updateBgButton();
+      document.getElementById('video-grid').innerHTML = '';
+      showReconnectBanner(true);
+      scheduleRejoin();
+    }
+
+    function scheduleRejoin() {
+      const s = rejoinState;
+      if (!s || s.cancelled) return;
+      if (Date.now() - s.startedAt > REJOIN_GIVE_UP_MS) {
+        giveUpRejoin('Связь не восстановилась. Войдите в комнату заново.');
+        return;
+      }
+      const delay = REJOIN_DELAYS_MS[Math.min(s.attempt, REJOIN_DELAYS_MS.length - 1)];
+      s.timer = setTimeout(() => rejoinOnce(s), delay);
+    }
+
+    async function rejoinOnce(s) {
+      if (rejoinState !== s || s.cancelled || s.inFlight) return;
+      if (s.timer) { clearTimeout(s.timer); s.timer = null; }
+      s.attempt++;
+      s.inFlight = true;
+      let outcome;
+      try {
+        outcome = await tryRejoin(s);
+      } finally {
+        s.inFlight = false;
+      }
+      if (rejoinState !== s) return;
+      if (s.cancelled) {
+        stopAutoRejoin();
+        // Вошли, пока человек жал «Выйти», — выходим как обычно.
+        if (outcome === 'joined') leaveRoom(); else showDisconnected();
+        return;
+      }
+      if (outcome === 'joined') {
+        stopAutoRejoin();
+        showNotification(s.camHidden
+          ? 'Связь восстановлена. Камера выключена — включите её снова'
+          : 'Связь восстановлена', 'success');
+      } else if (outcome === 'forbidden') {
+        giveUpRejoin('Пароль встречи изменился. Войдите заново.');
+        document.getElementById('password-wrap').style.display = '';
+      } else if (outcome === 'gone') {
+        giveUpRejoin('Комната закрыта.');
+      } else {
+        scheduleRejoin();
+      }
+    }
+
+    // 'joined' | 'forbidden' | 'gone' | 'retry'
+    async function tryRejoin(s) {
+      const ctl = new AbortController();
+      const timeout = setTimeout(() => ctl.abort(), REJOIN_REQUEST_TIMEOUT_MS);
+      let res;
+      try {
+        res = await requestJoinToken(joinCreds.name, joinCreds.password, ctl.signal);
+      } catch (_) {
+        return 'retry'; // сети ещё нет или запрос повис
+      } finally {
+        clearTimeout(timeout);
+      }
+      // 403 — пароль сменили, 404 — комнату закрыли: повторять бессмысленно.
+      if (res.status === 403) return 'forbidden';
+      if (res.status === 404) return 'gone';
+      if (!res.ok) return 'retry';
+      let token;
+      try { token = (await res.json()).token; } catch (_) { return 'retry'; }
+      if (!token || s.cancelled) return 'retry';
+      let joined;
+      try {
+        joined = await connectToRoom(token, { restore: s.restore });
+      } catch (_) {
+        return 'retry';
+      }
+      // Связь могла снова пропасть, пока шла настройка после входа.
+      return joined && joined === room && room.state === 'connected' ? 'joined' : 'retry';
+    }
+
+    function cancelRejoin() {
+      const s = rejoinState;
+      if (!s) return;
+      s.cancelled = true;
+      if (s.inFlight) {
+        // Попытка уже идёт: дождёмся её, иначе вход завершится позади экрана
+        // входа (см. rejoinOnce).
+        updateReconnectBanner();
+        return;
+      }
+      stopAutoRejoin();
+      showDisconnected();
+    }
+
+    function stopAutoRejoin() {
+      if (rejoinState && rejoinState.timer) clearTimeout(rejoinState.timer);
+      rejoinState = null;
+      showReconnectBanner(false);
+    }
+
+    function giveUpRejoin(message) {
+      stopAutoRejoin();
+      showDisconnected();
+      document.getElementById('join-error').textContent = message;
+    }
+
+    // Плашка видна, пока SDK восстанавливает сессию и пока идёт перезаход.
+    // Секундные переподключения (смена сети) не показываем.
+    function onConnectionStateChanged(state) {
+      const S = LivekitClient.ConnectionState;
+      if (state === S.Reconnecting || state === S.SignalReconnecting) {
+        if (!reconnectBannerTimer && !document.getElementById('reconnect-banner')) {
+          reconnectBannerTimer = setTimeout(() => {
+            reconnectBannerTimer = null;
+            showReconnectBanner(true);
+          }, 2000);
+        }
+      } else if (state === S.Connected && !rejoinState) {
+        showReconnectBanner(false);
+      }
+    }
+
+    function showReconnectBanner(show) {
+      clearTimeout(reconnectBannerTimer);
+      reconnectBannerTimer = null;
+      let el = document.getElementById('reconnect-banner');
+      if (!show) {
+        if (el) el.remove();
+        return;
+      }
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'reconnect-banner';
+        el.setAttribute('role', 'status');
+        el.innerHTML = '<span class="rb-spinner"></span><span class="rb-text"></span>'
+          + '<button type="button" class="rb-leave">Выйти</button>';
+        el.querySelector('.rb-leave').addEventListener('click', () => leaveRoom());
+        document.body.appendChild(el);
+      }
+      updateReconnectBanner();
+    }
+
+    function updateReconnectBanner() {
+      const el = document.getElementById('reconnect-banner');
+      if (!el) return;
+      el.querySelector('.rb-text').textContent = rejoinState && rejoinState.cancelled
+        ? 'Выходим…'
+        : 'Связь прервалась. Переподключаемся…';
+    }
+
+    // Связь вернулась — не ждём очередной паузы между попытками.
+    window.addEventListener('online', () => {
+      const s = rejoinState;
+      if (s && s.timer && !s.inFlight) rejoinOnce(s);
+    });
 
     // ── Screen Wake Lock ─────────────────────────────────────────────
     // iOS releases the lock every time the page is hidden; we must
@@ -2092,6 +2363,9 @@
     }
 
     function leaveRoom() {
+      // Во время перезахода комнаты нет — есть попытка войти снова, и её надо
+      // остановить, а не оставить висеть позади экрана входа.
+      if (rejoinState) { cancelRejoin(); return; }
       if (isRecording) stopRecording(true);
       if (recordingInitiatorId === localIdentity) {
         broadcastData({ type: 'recording_ended', initiatorId: localIdentity });
@@ -2117,6 +2391,7 @@
     }
 
     function showDisconnected() {
+      stopAutoRejoin();
       // The media toggles live as long as the page does, and leaving the room
       // is not a reload. Clear them here so the next join never renders
       // controls describing the previous session.
