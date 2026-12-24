@@ -182,6 +182,10 @@ export class OAuthMobileService {
     const url = new URL(params.redirect_uri);
     url.searchParams.set('code', codeValue);
     if (params.state) url.searchParams.set('state', params.state);
+    // RFC 9207: discovery объявляет authorization_response_iss_parameter_supported,
+    // а ответ здесь собирается в обход провайдера, который сам кладёт iss.
+    // Клиенты на oauth4webapi (Auth.js) без iss отвергают ответ целиком.
+    url.searchParams.set('iss', provider.issuer);
     return { redirect_uri: url.toString() };
   }
 
